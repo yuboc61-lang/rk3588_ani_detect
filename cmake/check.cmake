@@ -1,0 +1,5 @@
+file(SHA256 "${src}" actual)
+if(NOT actual STREQUAL hash)
+  message(FATAL_ERROR "SHA256 mismatch: ${src}")
+endif()
+file(RENAME "${src}" "${dest}")

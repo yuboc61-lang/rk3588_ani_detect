@@ -7,30 +7,34 @@
 在 /home/wayne/workspace/homework 下运行以下命令。已缓存三张图的 ONNX 和 Toolkit2 输出，可直接用 C 端重新解码。
 
 ```sh
-make verify
+. build/env/bin/activate
+cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build/cmake --target verify
 # 完整重建与模拟，会重新导出 model/animals-rk3588-i16.rknn
-make simulate PY=build/env/bin/python
+cmake --build build/cmake --target simulate
 ```
 
 ## 从新仓库复现
 
-推荐 Linux x86_64、Python 3.12、make、gcc 和 curl。首次联网获取依赖，需可用的 OpenCV 运行库。ARM 主机若使用 Ubuntu 26.04 arm64，安装依赖后先执行下方可选脚本。此机原生 aarch64 Toolkit2 在 build 阶段尝试访问 RKNPU 并崩溃，已用 QEMU user 运行 x86_64 Toolkit2，通过 build/x 隔离模拟过程。板端无需 QEMU。
+推荐 Linux x86_64、Python 3.12、CMake 3.20+、gcc 和 curl。首次联网获取依赖，需可用的 OpenCV 运行库。ARM 主机若使用 Ubuntu 26.04 arm64，安装依赖后先执行下方可选脚本。此机原生 aarch64 Toolkit2 在 build 阶段尝试访问 RKNPU 并崩溃，已用 QEMU user 运行 x86_64 Toolkit2，通过 build/x 隔离模拟过程。板端无需 QEMU。
 
 ```sh
 python3.12 -m venv build/env
 . build/env/bin/activate
+pip install cmake==3.31.6
 pip install -r model_train/requirements.txt
 # 仅本项目使用的 Ubuntu arm64 非瑞芯微主机执行
 # bash model_train/arm-host.sh
-make data
-make simulate
+cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build/cmake --target data
+cmake --build build/cmake --target simulate
 ```
 
-make data 通过 dataset/prepare.py 下载并校验 COCO128 和 YOLOv8n 权重。训练 110 张，验证 15 张，另留 3 张到 input/，前 8 张训练图用于量化校准。可通过 make reference 单独生成 ONNX 基准。make verify 复查现有结果。缓存、数据、refer、test 和 build 均不提交。
+cmake --build build/cmake --target data 通过 dataset/prepare.py 下载并校验 COCO128 和 YOLOv8n 权重。训练 110 张，验证 15 张，另留 3 张到 input/，前 8 张训练图用于量化校准。可通过 cmake --build build/cmake --target reference 单独生成 ONNX 基准。cmake --build build/cmake --target verify 复查现有结果。缓存、数据、refer、test 和 build 均不提交。
 
 ### 换一张图
 
-在激活的虚拟环境下先执行 make data all。x86_64 主机使用 python，本机模拟命令自动选用 build/x。
+在激活的虚拟环境下先执行 cmake --build build/cmake --target data detect。x86_64 主机使用 python，本机模拟命令自动选用 build/x。
 
 ```sh
 img=input/bear.jpg
@@ -45,10 +49,11 @@ build/detect decode "$img" build/sample.sim build/result.ppm
 
 ## 板端运行
 
-在 RK3588 Linux arm64 环境下执行 make board。Makefile 获取固定版本的头文件、stb_image 与 librknnrt.so。需 Linux UAPI 的 drm/drm.h。将 build/board 与 build/librknnrt.so 保持同目录，并准备模型与输入图。
+在 RK3588 Linux arm64 环境下执行 cmake --build build/cmake --target board。CMake 获取固定版本的头文件、stb_image 与 librknnrt.so。需 Linux UAPI 的 drm/drm.h。将 build/board 与 build/librknnrt.so 保持同目录，并准备模型与输入图。
 
 ```sh
-make board
+cmake -S . -B build/cmake -DCMAKE_BUILD_TYPE=Release
+cmake --build build/cmake --target board
 # 仅在确认是 RKNPU 节点后，按实际设备路径查询版本
 # build/probe /dev/dri/renderD129
 build/board npu input/bear.jpg model/animals-rk3588-i16.rknn build/out.ppm
@@ -63,12 +68,12 @@ src/probe.c 使用 [Linux develop-6.1 RKNPU ioctl](https://github.com/rockchip-l
 ```sh
 . build/env/bin/activate
 export YOLO_CONFIG_DIR="$PWD/build/config"
-make data
+cmake --build build/cmake --target data
 python model_train/export.py                 # 从官方预训练权重导出
 python model_train/train.py --epochs 1 --fraction 0.1
 # 如需改用微调结果，请按实际训练目录指定 best.pt
 # python model_train/export.py build/train/animals/weights/best.pt
-make simulate
+cmake --build build/cmake --target simulate
 ```
 
 小样本训练仅验证流程。COCO128 来自 COCO 训练集，可能与预训练数据重叠。正式评价需独立相机陷阱图像、空场负样本及按地点划分的测试集。权重与代码使用请遵循 [Ultralytics 许可](https://github.com/ultralytics/ultralytics/blob/v8.3.40/LICENSE) 及 [COCO 许可说明](https://cocodataset.org/#termsofuse)。
