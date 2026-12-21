@@ -1,0 +1,13 @@
+/refer/
+/test/
+/build/
+/dataset/coco128/
+/dataset/*.txt
+/dataset/*.yaml
+/input/*.jpg
+/runs/
+__pycache__/
+*.pyc
+.venv/
+*.cache
+/input/*.png
